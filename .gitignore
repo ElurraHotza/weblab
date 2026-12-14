@@ -1,0 +1,21 @@
+# local runtime / machine-specific — never publish
+venv/
+.venv/
+.boxvenv/
+.mitmproxy/
+sessions/
+archives/
+recordings/
+profiles/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Development helper: prefer a local venv if present, else the current python.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+if [[ -x "$ROOT/venv/bin/python" ]]; then
+  exec "$ROOT/venv/bin/python" -m weblab "$@"
+fi
+if [[ -x "$ROOT/.venv/bin/python" ]]; then
+  exec "$ROOT/.venv/bin/python" -m weblab "$@"
+fi
+exec python3 -m weblab "$@"

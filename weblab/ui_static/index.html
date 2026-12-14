@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WebLab</title>
+  <script>
+    try {
+      if (localStorage.getItem("weblab-theme") === "light") document.documentElement.dataset.theme = "light";
+    } catch (_) {}
+  </script>
+  <style>
+    /*__THEME__*/
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--surface);
+      font: 14px/1.5 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    h1, h2, p { margin: 0; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .app {
+      display: grid;
+      grid-template: "topbar topbar" auto
+                     "sessions workspace" minmax(0, 1fr)
+                     "logs logs" clamp(150px, 24vh, 270px)
+                   / clamp(215px, 21.5vw, 330px) minmax(0, 1fr);
+      height: 100vh;
+      height: 100dvh;
+    }
+    .topbar {
+      grid-area: topbar;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-inline: 20px;
+      border-bottom: 1px solid var(--outline);
+      background: var(--bar);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+      padding-inline-end: 18px;
+      border-inline-end: 1px solid var(--outline);
+      font-size: 21px;
+      font-weight: 650;
+      line-height: 1.15;
+      letter-spacing: -0.035em;
+    }
+    .brand-version {
+      color: var(--muted);
+      font: 500 11px/1 var(--mono);
+      letter-spacing: 0;
+    }
+    .tabs {
+      display: flex;
+      align-self: stretch;
+      min-width: 0;
+    }
+    .tab {
+      position: relative;
+      min-height: 56px;
+      padding-inline: 15px;
+      border: 0;
+      color: var(--muted);
+      background: transparent;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .tab:hover { color: var(--ink); background: var(--hover); }
+    .tab[aria-selected="true"] { color: var(--ink); }
+    .tab[aria-selected="true"]::after {
+      position: absolute;
+      inset: auto 9px 0;
+      height: 3px;
+      background: var(--accent);
+      content: "";
+    }
+    .tab:focus-visible { outline-offset: -3px; }
+
+    .utilities, .button-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .utilities { justify-content: flex-end; margin-inline-start: auto; padding-block: 8px; }
+    .button, .theme-switch {
+      min-height: 32px;
+      border: 1px solid var(--outline);
+      border-radius: 4px;
+      color: var(--ink);
+      background: transparent;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .button { padding: 4px 10px; }
+    .button:hover:not(:disabled), .theme-switch button:hover { background: var(--hover); }
+    .button:disabled { color: var(--muted); border-color: var(--line); background: var(--sidebar); }
+    .button.danger:not(:disabled) { color: var(--danger); }
+    .button.primary {
+      border-color: var(--action);
+      color: var(--action-ink);
+      background: var(--action);
+      font-weight: 600;
+    }
+    .button.primary:hover:not(:disabled) { border-color: var(--action-hover); background: var(--action-hover); }
+    .button.primary:disabled { border-color: var(--line); color: var(--muted); background: var(--field); }
+    .theme-switch { display: inline-flex; }
+    .theme-switch button {
+      display: grid;
+      place-items: center;
+      min-width: 34px;
+      padding: 0;
+      border: 0;
+      color: var(--muted);
+      background: transparent;
+      border-radius: 3px;
+    }
+    .theme-switch button + button { border-inline-start: 1px solid var(--outline); }
+    .theme-switch button[aria-pressed="true"] {
+      color: var(--accent);
+      background: var(--selection);
+    }
+    .sessions-pane, .workspace, .log-pane { min-width: 0; min-height: 0; }
+    .sessions-pane {
+      grid-area: sessions;
+      display: flex;
+      flex-direction: column;
+      border-inline-end: 1px solid var(--outline);
+      background: var(--sidebar);
+    }
+    .pane-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px 12px;
+      padding: 8px 14px;
+    }
+    .pane-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 12px; }
+    .pane-header h2 { font-size: 15px; font-weight: 600; }
+    .session-search { padding: 0 14px 10px; }
+    input:not([type="checkbox"]), select, .session-context {
+      width: 100%;
+      min-width: 0;
+      min-height: 38px;
+      padding: 7px 10px;
+      border: 1px solid var(--outline);
+      border-radius: 4px;
+      color: var(--ink);
+      background: var(--field);
+    }
+    input::placeholder { color: var(--muted); opacity: 1; }
+    .session-search input { min-height: 32px; padding-block: 4px; font-size: 13px; }
+    .sessions {
+      min-height: 0;
+      overflow: auto;
+      border-top: 1px solid var(--line);
+    }
+    .session {
+      display: grid;
+      gap: 3px;
+      width: 100%;
+      min-height: 62px;
+      padding: 8px 14px;
+      border: 0;
+      border-inline-start: 3px solid transparent;
+      border-bottom: 1px solid var(--line);
+      color: var(--ink);
+      background: transparent;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    .session:hover { background: var(--hover); }
+    .session[aria-pressed="true"] {
+      border-inline-start-color: var(--accent);
+      background: var(--selection);
+    }
+    .session:focus-visible { outline-offset: -3px; }
+    .session-name { font-size: 14px; font-weight: 550; }
+    .session-meta, .status, .hint { color: var(--muted); font-size: 13px; }
+    .sessions > .hint { padding: 12px 14px; }
+
+    .workspace {
+      grid-area: workspace;
+      overflow: auto;
+      padding: 14px clamp(16px, 2vw, 28px) 22px;
+      background: var(--surface);
+    }
+    .tool-title {
+      margin-bottom: 16px;
+      padding: 1px 0 12px;
+      border-bottom: 1px solid var(--line);
+      font-size: 19px;
+      font-weight: 600;
+    }
+    .control-row {
+      display: grid;
+      grid-template-columns: 86px minmax(0, 1fr);
+      align-items: center;
+      gap: 6px 12px;
+    }
+    .session-context {
+      display: block;
+      font-family: var(--mono);
+      overflow-wrap: anywhere;
+    }
+    .record-form {
+      display: grid;
+      gap: 10px;
+      max-width: 900px;
+    }
+    .record-form input:not([type="checkbox"]) { font-family: var(--mono); }
+    .record-form select { width: fit-content; max-width: 100%; }
+    .checkbox {
+      display: inline-flex;
+      align-items: center;
+      align-self: start;
+      gap: 8px;
+      width: fit-content;
+      min-height: 30px;
+      cursor: pointer;
+    }
+    .checkbox input { width: 16px; height: 16px; margin: 0; accent-color: var(--action); }
+    .tool-actions { margin-top: 16px; }
+    .record-form .tool-actions { margin-top: 2px; }
+    .tool-actions .button { min-height: 36px; padding-inline: 14px; }
+    .tool-actions .primary { min-width: 82px; }
+
+    .artifacts {
+      margin-top: 22px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+    .artifacts h2 { margin-bottom: 6px; font-size: 15px; font-weight: 600; }
+    .artifact-list { display: grid; }
+    .artifact-list > .hint { padding-block: 6px; }
+    .file-action {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 37px;
+      padding: 6px 4px;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      color: var(--ink);
+      background: transparent;
+      text-align: left;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      overflow-wrap: anywhere;
+    }
+    .file-action::before {
+      flex: 0 0 11px;
+      height: 14px;
+      margin-inline: 1px;
+      border: 1px solid var(--muted);
+      border-top-right-radius: 4px;
+      content: "";
+    }
+    .file-action:hover { color: var(--accent); background: var(--hover); }
+    .alert, .field-error { color: var(--danger); overflow-wrap: anywhere; }
+    .alert {
+      margin-bottom: 12px;
+      padding: 7px 10px;
+      border: 1px solid var(--outline);
+      border-radius: 4px;
+      background: var(--alert);
+      white-space: pre-wrap;
+    }
+    input[aria-invalid="true"] { border-color: var(--danger); }
+
+    .log-pane {
+      grid-area: logs;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      border-top: 1px solid var(--outline);
+      background: var(--terminal);
+    }
+    .log-pane .pane-header {
+      padding: 6px clamp(14px, 2vw, 24px);
+      border-bottom: 1px solid var(--line);
+      background: var(--bar);
+    }
+    .status { overflow-wrap: anywhere; }
+    .status[data-state="busy"] { color: var(--accent); }
+    .status[data-state="done"] { color: var(--success); }
+    .status[data-state="error"] { color: var(--danger); }
+    .log {
+      min-height: 0;
+      overflow: auto;
+      margin: 0;
+      padding: 11px clamp(14px, 2vw, 24px);
+      font: 13px/1.6 var(--mono);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .log:focus-visible { outline-offset: -3px; }
+
+    @media (max-width: 910px) {
+      .topbar {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 0 8px;
+        padding-inline: 14px;
+      }
+      .brand { grid-area: 1 / 1; padding: 0; border: 0; }
+      .utilities { grid-area: 1 / 2; }
+      .tabs { grid-area: 2 / 1 / 3 / -1; }
+      .tab { min-height: 42px; }
+    }
+    @media (max-width: 660px) {
+      .app {
+        grid-template: "topbar" auto
+                       "sessions" auto
+                       "workspace" minmax(260px, 1fr)
+                       "logs" 195px / minmax(0, 1fr);
+        height: auto;
+        min-height: 100vh;
+        min-height: 100dvh;
+      }
+      .topbar { padding-inline: 10px; }
+      .tabs { display: grid; grid-template-columns: 0.7fr 1fr 1fr 1.4fr; }
+      .tab { padding-inline: 4px; font-size: 13px; }
+      .tab[aria-selected="true"]::after { inset-inline: 4px; }
+      .utilities, .button-group { gap: 5px; }
+      .button { padding-inline: 7px; }
+      .theme-switch button { min-width: 32px; }
+      .sessions-pane { border-inline-end: 0; border-bottom: 1px solid var(--outline); }
+      .sessions { max-height: 165px; }
+      .session { min-height: 48px; padding-block: 5px; }
+      .workspace { overflow: visible; }
+      .control-row { grid-template-columns: 70px minmax(0, 1fr); gap: 6px 8px; }
+      input:not([type="checkbox"]), select { font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <h1 class="brand">WebLab <span class="brand-version">v<!--__VERSION__--></span></h1>
+      <nav class="tabs" role="tablist" aria-label="功能">
+        <button type="button" class="tab" role="tab" id="tab-recording" aria-controls="recording" aria-selected="false" tabindex="-1">录制</button>
+        <button type="button" class="tab" role="tab" id="tab-dissect" aria-controls="dissect" aria-selected="true">解析页面</button>
+        <button type="button" class="tab" role="tab" id="tab-replay-actions" aria-controls="replay-actions" aria-selected="false" tabindex="-1">操作回放</button>
+        <button type="button" class="tab" role="tab" id="tab-replay-site" aria-controls="replay-site" aria-selected="false" tabindex="-1">离线还原网站</button>
+      </nav>
+      <div class="utilities">
+        <button type="button" class="button" id="btnDoctor">环境自检</button>
+        <button type="button" class="button" id="btnCleanup">清理残留</button>
+        <div class="theme-switch" role="group" aria-label="主题">
+          <button type="button" data-theme-choice="dark" aria-pressed="true" aria-label="深色" title="深色">
+            <span class="theme-moon" aria-hidden="true"></span>
+          </button>
+          <button type="button" data-theme-choice="light" aria-pressed="false" aria-label="浅色" title="浅色">
+            <span class="theme-sun" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <aside class="sessions-pane" id="sessions-panel" aria-labelledby="sessionsTitle">
+      <header class="pane-header">
+        <h2 id="sessionsTitle" class="pane-title">会话</h2>
+        <button type="button" class="button" id="btnRefresh" aria-label="刷新会话">刷新</button>
+      </header>
+      <div class="session-search">
+        <input id="sessionSearch" type="search" aria-label="按名称或域名筛选会话" placeholder="筛选会话" autocomplete="off" />
+      </div>
+      <div id="sessions" class="sessions" role="group" aria-label="会话列表">
+        <p class="hint">正在读取会话…</p>
+      </div>
+      <template id="sessionTemplate">
+        <button type="button" class="session" aria-pressed="false">
+          <strong class="session-name"></strong>
+          <span class="session-meta"></span>
+        </button>
+      </template>
+    </aside>
+
+    <main class="workspace">
+      <p class="alert" id="err" role="alert" hidden></p>
+
+      <section id="recording" role="tabpanel" aria-labelledby="tab-recording" tabindex="0" hidden>
+        <h2 class="tool-title">录制</h2>
+        <form class="record-form" id="recordForm">
+          <label class="control-row" for="site">站点域名
+            <input id="site" inputmode="url" autocomplete="off" spellcheck="false" placeholder="example.com" />
+          </label>
+          <label class="control-row" for="url">起始网址
+            <input id="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/" />
+          </label>
+          <p class="field-error" id="recordError" role="alert" hidden>请填写站点域名或起始网址。</p>
+          <label class="control-row" for="mode">录制模式
+            <select id="mode">
+              <option value="proxy" selected>常规代理</option>
+              <option value="auto">自动选择</option>
+            </select>
+          </label>
+          <label class="checkbox" for="openBrowser">
+            <input id="openBrowser" type="checkbox" checked /> 自动打开 Firefox
+          </label>
+          <div class="button-group tool-actions">
+            <button type="submit" class="button primary" id="btnRecord" disabled>开始录制</button>
+            <button type="button" class="button" id="btnStopRecord" disabled>停止录制</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="dissect" role="tabpanel" aria-labelledby="tab-dissect" tabindex="0">
+        <h2 class="tool-title">解析页面</h2>
+        <div class="control-row">
+          <span>会话</span>
+          <output class="session-context" data-selected-session>未选择会话</output>
+        </div>
+        <div class="button-group tool-actions">
+          <button type="button" class="button primary" id="btnDissect" data-session-job="dissect" aria-label="运行页面解析" disabled>运行</button>
+        </div>
+      </section>
+
+      <section id="replay-actions" role="tabpanel" aria-labelledby="tab-replay-actions" tabindex="0" hidden>
+        <h2 class="tool-title">操作回放</h2>
+        <div class="control-row">
+          <span>会话</span>
+          <output class="session-context" data-selected-session>未选择会话</output>
+        </div>
+        <div class="button-group tool-actions">
+          <button type="button" class="button primary" id="btnReplayActions" data-session-job="replay-actions" data-show="true" aria-label="操作回放（显示浏览器）" disabled>显示浏览器</button>
+          <button type="button" class="button" id="btnReplayQuiet" data-session-job="replay-actions" data-show="false" aria-label="操作回放（无界面）" disabled>无界面</button>
+        </div>
+      </section>
+
+      <section id="replay-site" role="tabpanel" aria-labelledby="tab-replay-site" tabindex="0" hidden>
+        <h2 class="tool-title">离线还原网站</h2>
+        <div class="control-row">
+          <span>会话</span>
+          <output class="session-context" data-selected-session>未选择会话</output>
+        </div>
+        <div class="button-group tool-actions">
+          <button type="button" class="button primary" id="btnReplaySite" data-session-job="replay-site" aria-label="启动离线还原网站" disabled>启动</button>
+        </div>
+      </section>
+
+      <section class="artifacts" id="artifacts" aria-labelledby="artifactsTitle" hidden>
+        <h2 id="artifactsTitle">会话文件</h2>
+        <div class="artifact-list" id="arts"></div>
+      </section>
+    </main>
+
+    <section class="log-pane" id="logs" aria-labelledby="logTitle">
+      <header class="pane-header">
+        <div class="pane-title">
+          <h2 id="logTitle">日志</h2>
+          <span class="status" id="jobStatus" role="status">连接中</span>
+        </div>
+        <div class="button-group">
+          <button type="button" class="button" id="btnCopy" disabled>复制日志</button>
+          <button type="button" class="button danger" id="btnStop">强制结束</button>
+        </div>
+      </header>
+      <pre class="log" id="log" tabindex="0" aria-label="任务日志">暂无日志</pre>
+    </section>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const toolButtons = document.querySelectorAll("[data-session-job]");
+    const tabs = Array.from(document.querySelectorAll(".tab"));
+    const themeButtons = document.querySelectorAll("[data-theme-choice]");
+    const jobLabels = {
+      doctor: "环境自检",
+      record: "录制",
+      dissect: "解析页面",
+      "replay-actions": "操作回放",
+      "replay-site": "离线还原网站",
+    };
+
+    let sessions = [];
+    let selected = new URLSearchParams(location.search).get("session");
+    let sessionsState = "loading";
+    let sessionsRequest = 0;
+    let artifactsRequest = 0;
+    let job = null;
+    let submitting = false;
+    let pollTimer;
+    let pollVersion = 0;
+    let logNotice = "";
+    let logText = "";
+
+    function showErr(message = "") {
+      $("err").textContent = message;
+      $("err").hidden = !message;
+    }
+
+    async function api(path, options = {}) {
+      const signal = globalThis.AbortSignal?.timeout?.(12000);
+      const response = await fetch(path, { cache: "no-store", signal, ...options });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data?.error || response.statusText || String(response.status));
+      }
+      return response.json();
+    }
+
+    function setHint(container, message) {
+      const hint = document.createElement("p");
+      hint.className = "hint";
+      hint.textContent = message;
+      container.replaceChildren(hint);
+    }
+
+    function renderSessions() {
+      const list = $("sessions");
+      const query = $("sessionSearch").value.trim().toLowerCase();
+      const items = sessions.filter((session) =>
+        session.name.toLowerCase().includes(query) || (session.site || "").toLowerCase().includes(query)
+      );
+      if (!items.length) {
+        let message = "正在读取会话…";
+        if (sessionsState === "error") message = "读取会话失败，请刷新。";
+        else if (sessionsState === "ready") message = sessions.length ? "没有匹配的会话。" : "暂无会话";
+        setHint(list, message);
+        return;
+      }
+
+      const focused = document.activeElement.dataset.session;
+      const fragment = document.createDocumentFragment();
+      let focusTarget;
+      for (const session of items) {
+        const button = $("sessionTemplate").content.firstElementChild.cloneNode(true);
+        button.dataset.session = session.name;
+        button.setAttribute("aria-pressed", String(session.name === selected));
+        button.querySelector(".session-name").textContent = session.name;
+        button.querySelector(".session-meta").textContent =
+          (session.site || "域名未知") + " · 操作 " + (session.actions ?? "—") + " · 请求 " + (session.requests ?? "—");
+        button.addEventListener("click", () => selectSession(session.name));
+        if (session.name === focused) focusTarget = button;
+        fragment.append(button);
+      }
+      list.replaceChildren(fragment);
+      focusTarget?.focus({ preventScroll: true });
+    }
+
+    async function loadArtifacts() {
+      const version = ++artifactsRequest;
+      const files = $("arts");
+      $("artifacts").hidden = !selected;
+      if (!selected) {
+        files.replaceChildren();
+        return;
+      }
+      setHint(files, "正在读取文件…");
+      try {
+        const detail = await api("/api/sessions/" + encodeURIComponent(selected));
+        if (version !== artifactsRequest) return;
+        const artifacts = detail.artifacts || [];
+        if (!artifacts.length) {
+          setHint(files, "暂无文件");
+          return;
+        }
+        files.replaceChildren();
+        for (const artifact of artifacts) {
+          if (artifact.url) {
+            const link = document.createElement("a");
+            link.className = "file-action";
+            link.textContent = "打开解析页面";
+            link.href = artifact.url;
+            files.append(link);
+            continue;
+          }
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "file-action";
+          button.textContent = artifact.label;
+          button.addEventListener("click", async () => {
+            showErr();
+            try {
+              await api("/api/open", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ path: artifact.path }),
+              });
+            } catch (error) {
+              showErr("打开文件失败。 " + error.message);
+            }
+          });
+          files.append(button);
+        }
+      } catch (_) {
+        if (version === artifactsRequest) setHint(files, "无法读取会话文件，请刷新重试。");
+      }
+    }
+
+    function selectSession(name) {
+      selected = name;
+      const value = name ?? "未选择会话";
+      for (const field of document.querySelectorAll("[data-selected-session]")) {
+        if (field.textContent !== value) field.textContent = value;
+      }
+      for (const button of $("sessions").querySelectorAll(".session")) {
+        button.setAttribute("aria-pressed", String(button.dataset.session === name));
+      }
+      updateControls();
+      loadArtifacts();
+    }
+
+    async function refreshSessions() {
+      const version = ++sessionsRequest;
+      $("btnRefresh").disabled = true;
+      try {
+        const data = await api("/api/sessions");
+        if (version !== sessionsRequest) return;
+        sessions = data.sessions || [];
+        sessionsState = "ready";
+        renderSessions();
+        const current = sessions.find((session) => session.name === selected) || sessions[0];
+        selectSession(current?.name ?? null);
+      } catch (error) {
+        if (version !== sessionsRequest) return;
+        if (sessionsState !== "ready") sessionsState = "error";
+        renderSessions();
+        showErr("读取会话失败。 " + error.message);
+      } finally {
+        if (version === sessionsRequest) $("btnRefresh").disabled = false;
+      }
+    }
+
+    function updateControls() {
+      const locked = submitting || !job || job.running;
+      $("btnDoctor").disabled = locked;
+      $("btnCleanup").disabled = submitting || Boolean(job?.running);
+      $("btnRecord").disabled = locked;
+      $("btnStop").disabled = submitting;
+      $("btnStopRecord").disabled = submitting || !job?.running || job.cmd !== "record" || job.phase !== "running";
+      for (const button of toolButtons) button.disabled = locked || !selected;
+    }
+
+    function setStatus(text, state) {
+      const status = $("jobStatus");
+      if (status.textContent !== text) status.textContent = text;
+      status.dataset.state = state;
+    }
+
+    function renderJob(next, resetLog = false) {
+      job = next;
+      const name = jobLabels[next.cmd] || next.cmd;
+      if (next.running) {
+        const phase = { starting: "启动中", stopping: "停止中" }[next.phase] || "运行中";
+        setStatus(name ? name + " · " + phase : phase, "busy");
+      } else if (name && next.exit_code != null) {
+        const ok = next.exit_code === 0;
+        setStatus(name + (ok ? " · 已完成" : " · 退出码 " + next.exit_code), ok ? "done" : "error");
+      } else if (name && next.log?.includes("[ui] 启动失败:")) {
+        setStatus(name + " · 启动失败", "error");
+      } else {
+        setStatus("空闲", "idle");
+      }
+
+      logText = [logNotice, next.log].filter(Boolean).join("\n\n");
+      const content = logText || "暂无日志";
+      const log = $("log");
+      if (log.textContent !== content) {
+        const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight <= 20;
+        log.textContent = content;
+        if (resetLog || atBottom) log.scrollTop = log.scrollHeight;
+      }
+      $("btnCopy").disabled = !logText;
+      updateControls();
+    }
+
+    async function pollJob(version) {
+      try {
+        const next = await api("/api/jobs/current");
+        if (version !== pollVersion) return;
+        const wasRunning = job?.running;
+        renderJob(next);
+        if (next.running) pollTimer = setTimeout(() => pollJob(version), 700);
+        else if (wasRunning) refreshSessions();
+      } catch (_) {
+        if (version !== pollVersion) return;
+        setStatus("连接中断 · 正在重试", "error");
+        pollTimer = setTimeout(() => pollJob(version), 2500);
+      }
+    }
+
+    async function sendJobCommand(path, body) {
+      if (submitting) return;
+      submitting = true;
+      showErr();
+      clearTimeout(pollTimer);
+      const version = ++pollVersion;
+      updateControls();
+      setStatus("正在提交", "busy");
+      try {
+        const next = await api(path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        logNotice = (next.cleanup || []).join("\n");
+        renderJob(next, path === "/api/jobs");
+        if (!next.running) refreshSessions();
+      } catch (error) {
+        if (job) renderJob(job);
+        showErr("任务请求失败。 " + error.message);
+      } finally {
+        submitting = false;
+        updateControls();
+        pollTimer = setTimeout(() => pollJob(version), 700);
+      }
+    }
+
+    function setRecordError(invalid) {
+      $("recordError").hidden = !invalid;
+      for (const field of [$("site"), $("url")]) {
+        if (invalid) field.setAttribute("aria-invalid", "true");
+        else field.removeAttribute("aria-invalid");
+      }
+    }
+
+    $("recordForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      if ($("btnRecord").disabled) return;
+      const site = $("site").value.trim();
+      const url = $("url").value.trim();
+      const invalid = !site && !url;
+      setRecordError(invalid);
+      if (invalid) {
+        $("site").focus();
+        return;
+      }
+      sendJobCommand("/api/jobs", { cmd: "record", site, url, mode: $("mode").value, open: $("openBrowser").checked });
+    });
+    for (const field of [$("site"), $("url")]) field.addEventListener("input", () => setRecordError(false));
+
+    for (const button of toolButtons) {
+      button.addEventListener("click", () => {
+        if (!selected) return;
+        const cmd = button.dataset.sessionJob;
+        const body = { cmd, session: selected };
+        if (cmd === "replay-actions") body.show = button.dataset.show === "true";
+        sendJobCommand("/api/jobs", body);
+      });
+    }
+    $("btnDoctor").addEventListener("click", () => sendJobCommand("/api/jobs", { cmd: "doctor" }));
+    $("btnStopRecord").addEventListener("click", () => sendJobCommand("/api/jobs/stop", { force: false }));
+    $("btnStop").addEventListener("click", () => sendJobCommand("/api/jobs/stop", { force: true }));
+    $("btnCleanup").addEventListener("click", () => sendJobCommand("/api/cleanup", {}));
+    $("btnRefresh").addEventListener("click", () => {
+      showErr();
+      refreshSessions();
+      if (!submitting) {
+        clearTimeout(pollTimer);
+        pollJob(++pollVersion);
+      }
+    });
+    $("sessionSearch").addEventListener("input", renderSessions);
+    $("btnCopy").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(logText);
+        $("btnCopy").textContent = "已复制";
+        setTimeout(() => { $("btnCopy").textContent = "复制日志"; }, 1500);
+      } catch (error) {
+        showErr("复制日志失败。 " + error.message);
+      }
+    });
+
+    function showTab(selectedTab) {
+      for (const tab of tabs) {
+        const active = tab === selectedTab;
+        tab.setAttribute("aria-selected", String(active));
+        tab.tabIndex = active ? 0 : -1;
+        $(tab.getAttribute("aria-controls")).hidden = !active;
+      }
+    }
+
+    function showTabFromLocation() {
+      const id = window.location.hash.slice(1);
+      showTab(tabs.find((tab) => tab.getAttribute("aria-controls") === id) || $("tab-dissect"));
+    }
+
+    function selectTab(tab) {
+      const hash = "#" + tab.getAttribute("aria-controls");
+      if (window.location.hash !== hash) window.history.replaceState(null, "", hash);
+      showTab(tab);
+    }
+
+    for (const [index, tab] of tabs.entries()) {
+      tab.addEventListener("click", () => selectTab(tab));
+      tab.addEventListener("keydown", (event) => {
+        const last = tabs.length - 1;
+        const nextIndex = {
+          ArrowLeft: (index + last) % tabs.length,
+          ArrowRight: (index + 1) % tabs.length,
+          Home: 0,
+          End: last,
+        }[event.key];
+        if (nextIndex === undefined) return;
+        event.preventDefault();
+        const nextTab = tabs[nextIndex];
+        selectTab(nextTab);
+        nextTab.focus();
+      });
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      for (const button of themeButtons) {
+        button.setAttribute("aria-pressed", String(button.dataset.themeChoice === theme));
+      }
+    }
+
+    for (const button of themeButtons) {
+      button.addEventListener("click", () => {
+        const theme = button.dataset.themeChoice;
+        applyTheme(theme);
+        try { localStorage.setItem("weblab-theme", theme); } catch (_) {}
+      });
+    }
+
+    window.addEventListener("hashchange", showTabFromLocation);
+    showTabFromLocation();
+    applyTheme(document.documentElement.dataset.theme);
+    updateControls();
+    refreshSessions();
+    pollJob(pollVersion);
+  </script>
+</body>
+</html>

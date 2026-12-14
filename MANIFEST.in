@@ -1,0 +1,3 @@
+include .gitignore requirements.txt
+include bin/weblab
+global-exclude *.py[cod]

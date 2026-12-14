@@ -1,0 +1,2 @@
+mitmproxy>=10.1.4,<13
+selenium>=4.15

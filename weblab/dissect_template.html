@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebLab · 解析页面</title>
+<script>
+try {
+  if (localStorage.getItem("weblab-theme") === "light") document.documentElement.dataset.theme = "light";
+} catch (_) {}
+</script>
+<style>
+/*__THEME__*/
+*{box-sizing:border-box}
+body{margin:0;height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);font:14px/1.5 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--ink);background:var(--surface)}
+header{background:var(--bar);border-bottom:1px solid var(--outline);padding:10px 16px;min-width:0}
+.heading{display:flex;align-items:center;gap:10px;min-height:32px}
+h1{font-size:16px;margin:0;white-space:nowrap}
+.heading .meta{color:var(--muted);font-size:12px}
+.heading .meta button{color:var(--accent);background:none;border:0;padding:0;text-align:left;text-decoration:underline;text-underline-offset:3px}
+.back-workbench{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid var(--outline);border-radius:4px;color:var(--ink);text-decoration:none;white-space:nowrap;font-size:12px}
+.back-workbench:hover{background:var(--hover)}
+button,input,select{font:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.theme-switch{margin-inline-start:auto;display:flex;border:1px solid var(--outline);border-radius:5px}
+.theme-switch button{display:grid;place-items:center;width:34px;height:30px;padding:0;border:0;color:var(--muted);background:transparent}
+.theme-switch button+button{border-inline-start:1px solid var(--outline)}
+.theme-switch button[aria-pressed=true]{color:var(--ink);background:var(--selection)}
+.tabs{display:flex;gap:6px;padding:8px 2px 2px;overflow:auto}
+.tabs button,.report-tools button,.element-actions button{padding:4px 8px;border:1px solid var(--line);border-radius:4px;color:var(--ink);background:var(--field);font-size:12px;white-space:nowrap}
+.tabs button:hover,.report-tools button:hover,.element-actions button:hover{background:var(--hover)}
+.tabs button[aria-current=true],.report-tools button[aria-pressed=true]{border-color:var(--accent);background:var(--selection)}
+main{display:grid;grid-template-columns:minmax(0,58fr) minmax(0,42fr);min-height:0}
+#left{overflow:auto;background:var(--sidebar);padding:0 12px 12px;border-right:1px solid var(--line)}
+.preview-tools{position:sticky;top:0;left:0;z-index:2;display:flex;align-items:center;flex-wrap:wrap;gap:5px 14px;padding:8px 0;background:var(--sidebar)}
+.preview-tools label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.preview-tools select{padding:2px 4px;color:var(--ink);background:var(--field);border:1px solid var(--outline);border-radius:4px}
+#all-elements{accent-color:var(--accent)}
+#shot{position:relative;isolation:isolate;width:100%;background:var(--fjord-snow);outline:1px solid var(--line);cursor:crosshair}
+#shot img{width:100%;display:block}
+#node-outlines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hs{position:absolute;pointer-events:none;border:1.5px solid var(--fjord-blue);box-shadow:inset 0 0 0 1px #EDF3F766;border-radius:2px}
+.hs[data-kind=background],.hs[data-kind=image]{border-style:dashed}
+.hs-label{position:absolute;left:-1px;top:-1px;transform:translateY(-100%);pointer-events:auto;max-width:min(230px,42vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:3px;padding:0 5px;color:var(--fjord-snow);background:var(--fjord-blue);font-size:11px}
+.hs[data-kind=tabs] .hs-label,.hs[data-kind=table-head] .hs-label{left:auto;right:-1px}
+.hs.at-top .hs-label{top:0;transform:none}
+.hs.on{outline:2px solid var(--fjord-mist)}
+#element-outline,#hover-outline{position:absolute;pointer-events:none;z-index:1;outline:1.5px solid var(--fjord-mist);border:1px solid var(--fjord-blue)}
+#element-outline{background:#A3BED033}
+#hover-outline{border-style:dashed}
+#hover-outline span{position:absolute;left:0;top:0;max-width:min(38vw,240px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fjord-snow);background:var(--fjord-deep);padding:1px 5px;font:11px/1.4 var(--mono)}
+#right{overflow:auto;padding:0 16px 16px;background:var(--surface);min-width:0}
+#right h2{margin:0 0 6px;font-size:16px;overflow-wrap:anywhere}
+.badge{display:inline-block;color:var(--action-ink);background:var(--action);border-radius:4px;padding:0 6px;font-size:12px;margin-right:6px}
+.ex p{margin:6px 0}
+pre{background:var(--terminal);color:var(--ink);border:1px solid var(--line);padding:9px;border-radius:5px;overflow:auto;max-height:270px;font:12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+h3{font-size:13px;margin:12px 0 6px}
+.api{border:1px solid var(--line);border-radius:5px;padding:8px;margin:6px 0}
+.api p{margin:4px 0;overflow-wrap:anywhere}
+.basis{font-size:12px;color:var(--muted)}
+#coverage{padding-block:12px;overflow-wrap:anywhere}
+#coverage p{margin:4px 0}
+#coverage table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+#coverage th,#coverage td{padding:7px 6px;border:0;border-bottom:1px solid var(--line);word-break:normal;vertical-align:top}
+#coverage th{font-weight:500;color:var(--muted);white-space:nowrap}
+#coverage :is(th,td):first-child{padding-left:0}
+#coverage .state-links{min-width:52px}
+#coverage .state-links button{border:1px solid var(--outline);background:var(--field);color:var(--ink);border-radius:4px;min-width:28px;margin:1px}
+#coverage .state-links button:hover{background:var(--hover)}
+#coverage .state-links button[aria-current=true]{background:var(--selection);border-color:var(--accent)}
+#coverage section+section{margin-top:18px}
+#coverage details{margin:12px 0}
+#coverage summary{font-weight:600}
+code{background:var(--hover);padding:0 3px;border-radius:3px;font:12px/1.5 var(--mono)}
+.muted{color:var(--muted);font-size:12px}
+a{color:var(--accent)}
+table{border-collapse:collapse;font-size:12px}
+td,th{border:1px solid var(--line);padding:2px 6px;text-align:left;overflow-wrap:anywhere;word-break:break-word}
+[hidden]{display:none!important}
+.report-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0}
+.view-tabs{position:sticky;top:0;z-index:2;background:var(--surface);border-bottom:1px solid var(--line)}
+.element-actions{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+.element-actions button{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+#element-detail{padding-bottom:8px}
+#element-detail:empty{display:none}
+details{margin:8px 0}
+summary{cursor:pointer}
+.structure-tools input{min-width:0;max-width:100%;padding:5px 8px;color:var(--ink);background:var(--field);border:1px solid var(--outline);border-radius:4px}
+.structure-tools input::placeholder{color:var(--muted)}
+.tree{max-height:35vh;overflow:auto;margin:8px 0;border:1px solid var(--line);padding:5px}
+.tree,.tree ul{list-style:none}
+.tree ul{padding-left:16px;margin:0}
+.tree-row{display:flex;align-items:flex-start;gap:2px}
+.tree-row button{background:none;color:var(--ink);border:0;text-align:left;cursor:pointer;padding:3px 4px;overflow-wrap:anywhere}
+.tree-row button:hover,.tree-row button[aria-current=true]{background:var(--selection)}
+.tree-toggle{flex:0 0 21px}
+.dom-path{overflow-wrap:anywhere}
+@media(max-width:760px){body{height:auto;min-height:100dvh}main{display:block}#left{max-height:62vh;border-right:0;border-bottom:1px solid var(--outline)}#right{min-height:42vh}}
+</style>
+</head>
+<body>
+<header>
+  <div class="heading">
+    <!--__WORKBENCH_LINK__-->
+    <h1>解析页面</h1><div class="meta" id="meta"></div>
+    <div class="theme-switch" role="group" aria-label="主题">
+      <button type="button" data-theme-choice="dark" aria-label="深色" title="深色"><span class="theme-moon" aria-hidden="true"></span></button>
+      <button type="button" data-theme-choice="light" aria-label="浅色" title="浅色"><span class="theme-sun" aria-hidden="true"></span></button>
+    </div>
+  </div>
+  <div class="tabs" id="tabs" aria-label="录制页面状态"></div>
+</header>
+<main>
+  <div id="left">
+    <div class="preview-tools">
+      <label><input id="all-elements" type="checkbox" checked> 元素轮廓</label>
+      <label>缩放 <select id="preview-zoom"><option value="100">100%</option><option value="150">150%</option><option value="200">200%</option><option value="300">300%</option></select></label>
+      <span class="muted" id="preview-hint">点截图查看文字或元素，点标签查看区块</span>
+    </div>
+    <div id="shot"></div>
+  </div>
+  <section id="right">
+    <div class="report-tools view-tabs" role="group" aria-label="查看方式">
+      <button type="button" id="structure-mode" aria-pressed="true">元素</button>
+      <button type="button" id="region-mode" aria-pressed="false">区块</button>
+      <button type="button" id="coverage-mode" aria-pressed="false" hidden>覆盖情况</button>
+    </div>
+    <section id="coverage" hidden></section>
+    <section id="regions" hidden>
+      <div id="overview"></div>
+      <div class="element-actions" id="region-list"></div>
+      <div id="block-detail"></div>
+    </section>
+    <section id="structure">
+      <div class="report-tools structure-tools">
+        <input type="search" id="element-search" aria-label="查找页面元素" placeholder="查找标签、属性或文字">
+        <a id="dom-file" target="_blank" rel="noopener">DOM 源码</a>
+      </div>
+      <p class="muted" id="element-count"></p>
+      <div id="element-detail"></div>
+      <details id="tree-details" open>
+        <summary>DOM 树</summary>
+        <ul class="tree" id="element-tree" aria-label="页面元素"></ul>
+      </details>
+    </section>
+  </section>
+</main>
+<script>
+const DATA = /*__DATA__*/null;
+const $ = id => document.getElementById(id);
+const shot = $("shot");
+const esc = value => String(value ?? "").replace(/[&<>"]/g, ch => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"}[ch]));
+const md = value => esc(value).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\x60([^\x60]+)\x60/g, "<code>$1</code>");
+const styleText = style => Object.entries(style).map(([key, value]) => key + ": " + value).join("\n");
+const nodeName = node => "<" + node.tag + (node.id ? " #" + node.id : "") + ">";
+const blockName = block => block.kind_cn + (block.label ? " · " + block.label : "");
+function selectedPart(node, selection) {
+  if (!selection || !node) return null;
+  if (selection.kind === "fragment") return {rect:selection.rect, measurement:"fragment"};
+  return (selection.kind === "text" ? node.text_fragments : node.decorations)?.[selection.part];
+}
+const state = () => DATA.states[current];
+const bounds = () => state().screenshot_rect || {x:0, y:0, w:state().page_w, h:state().page_h};
+let current = 0, mode = "structure", children = [], markers = new Map(), paintedNodes = [];
+let selectedElement = null, selection = null;
+let hoverFrame = 0, hoverEvent = null;
+const nodeButtons = new Map();
+
+function button(label, activate) {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.textContent = label;
+  el.onclick = activate;
+  return el;
+}
+
+function positionOutline(el, rect) {
+  const area = bounds();
+  const left = Math.max(area.x, rect.x), top = Math.max(area.y, rect.y);
+  const right = Math.min(area.x + area.w, rect.x + rect.w), bottom = Math.min(area.y + area.h, rect.y + rect.h);
+  if (right <= left || bottom <= top) return false;
+  el.style.left = (left - area.x) / area.w * 100 + "%";
+  el.style.top = (top - area.y) / area.h * 100 + "%";
+  el.style.width = (right - left) / area.w * 100 + "%";
+  el.style.height = (bottom - top) / area.h * 100 + "%";
+  return true;
+}
+
+function markNode(outline, node) {
+  const rect = node?.rect;
+  outline.hidden = state().screenshot_aligned === false || !rect
+    || !positionOutline(outline, {x:rect[0], y:rect[1], w:rect[2], h:rect[3]});
+}
+
+function renderRegions() {
+  $("region-list").replaceChildren();
+  $("block-detail").replaceChildren();
+  markers = new Map();
+  const blocks = state().blocks;
+  const ordered = [...blocks].sort((a, b) => Number(a.kind === "dialog") - Number(b.kind === "dialog")
+    || b.rect.w * b.rect.h - a.rect.w * a.rect.h);
+  for (const block of state().screenshot_aligned === false ? [] : ordered) {
+    const marker = document.createElement("div");
+    marker.className = "hs";
+    marker.dataset.kind = block.kind;
+    marker.classList.toggle("at-top", block.rect.y - bounds().y < 26);
+    if (!positionOutline(marker, block.rect)) continue;
+    const label = button(blockName(block), () => showBlock(block));
+    label.className = "hs-label";
+    label.title = label.textContent;
+    marker.append(label);
+    markers.set(block.id, marker);
+    shot.append(marker);
+  }
+  for (const block of blocks) $("region-list").append(button(blockName(block), () => showBlock(block)));
+}
+
+function coverageTable(headers, rows) {
+  const table = document.createElement("table");
+  const head = table.createTHead().insertRow();
+  for (const title of headers) {
+    const th = document.createElement("th");
+    th.textContent = title;
+    head.append(th);
+  }
+  const body = table.createTBody();
+  for (const values of rows) {
+    const row = body.insertRow();
+    for (const value of values) {
+      const cell = row.insertCell();
+      if (!Array.isArray(value)) {
+        cell.textContent = value;
+        continue;
+      }
+      cell.className = "state-links";
+      for (const number of value) {
+        const link = button(String(number), () => {
+          openState(number - 1);
+          setMode("structure");
+        });
+        link.setAttribute("aria-label", "查看状态 " + number);
+        link.setAttribute("aria-current", number === state().n);
+        cell.append(link);
+      }
+    }
+  }
+  return table;
+}
+
+function renderCoverage() {
+  const coverage = DATA.coverage;
+  if (!coverage) return;
+  const panel = $("coverage"), currentState = state(), counts = currentState.coverage;
+  const {requests, steps, documents} = coverage;
+  panel.replaceChildren();
+  function section(title, note) {
+    const el = document.createElement("section");
+    const heading = document.createElement("h2"), description = document.createElement("p");
+    heading.textContent = title;
+    description.textContent = note;
+    el.append(heading, description);
+    panel.append(el);
+    return el;
+  }
+  const current = section("当前状态 " + currentState.n,
+    counts.positioned + " 个元素有布局框，其中 " + counts.selectable + " 个在截图中可点选。");
+  const notes = [counts.text + " 处文字", counts.decorations + " 处 CSS 生成内容"];
+  if (counts.unavailable_frames) notes.push(counts.unavailable_frames + " 个嵌入页只能查看外框");
+  if (!currentState.screenshot_aligned) notes.push("截图未对齐，已停用点选");
+  const detail = document.createElement("p");
+  detail.className = "muted";
+  detail.textContent = notes.join(" · ");
+  current.append(detail);
+  const versions = section("文档版本", "每次录到的站内 HTML 响应单独计数。点状态编号查看页面。");
+  versions.append(coverageTable(["录制序号", "网址", "状态"], documents.map(doc =>
+    [doc.flow_index + 1, doc.url, doc.states.length ? doc.states : doc.reason])));
+  if (steps.length) {
+    const action = section("操作回放", steps.length + " 步 · 失败 " + coverage.failed + " · 跳过 "
+      + coverage.skipped + " · 直接打开录制页 " + coverage.direct);
+    const types = {nav:"访问", input:"输入", key:"按键", scroll:"滚动", click:"点击", check:"勾选"};
+    action.append(coverageTable(["步骤", "执行情况", "未命中", "状态"], steps.map(step => {
+      let result = {ok:"已执行", fail:"失败", skipped:"已跳过"}[step.status] || step.status;
+      if (step.direct) result = step.status === "ok" ? "直接打开录制页" : "直接打开录制页 · " + result;
+      if (step.capture_error) result += " · 采集失败";
+      if (step.reason) result += " · " + step.reason;
+      return [step.step + " " + (types[step.type] || step.type), result, step.miss, step.states.length ? step.states : "—"];
+    })));
+  }
+  const network = section("离线请求", "命中 " + requests.hit + " 次，其中 " + requests.relaxed
+    + " 次忽略了缓存参数。未命中 " + requests.miss + " 次。");
+  if (requests.missing.length) {
+    const details = document.createElement("details"), summary = document.createElement("summary");
+    summary.textContent = "未命中的请求 · 按路径合并";
+    details.append(summary, coverageTable(["方法", "地址", "次数"],
+      requests.missing.map(item => [item.method, item.path, item.count])));
+    network.append(details);
+  }
+}
+
+function compareLayers(a, b) {
+  for (let index = 0; index < Math.max(a.length, b.length); index++) {
+    const left = a[index], right = b[index];
+    if (!left) return right[0] < 0 ? 1 : -1;
+    if (!right) return left[0] < 0 ? -1 : 1;
+    if (left[0] !== right[0]) return left[0] - right[0];
+    if (left[1] !== right[1]) return left[1] - right[1];
+  }
+  return 0;
+}
+
+function buildPointIndex(nodes) {
+  const paths = [], records = [], area = bounds();
+  const intersects = ([x, y, w, h]) =>
+    x < area.x + area.w && x + w > area.x && y < area.y + area.h && y + h > area.y;
+  for (const [id, node] of nodes.entries()) {
+    const parentPath = node.parent === null ? [] : paths[node.parent];
+    const path = node.layer === undefined ? parentPath : [...parentPath, [node.layer, id]];
+    paths.push(path);
+    const rects = (node.fragments || (node.rect ? [node.rect] : [])).filter(intersects);
+    if (rects.length) records.push({id, rects, path, area:node.rect[2] * node.rect[3]});
+    for (const [kind, parts] of [["text", node.text_fragments], ["decoration", node.decorations]]) {
+      for (const [part, item] of (parts || []).entries()) {
+        const rect = item.rect;
+        if (rect && intersects(rect)) records.push({id, kind, part, rects:[rect], path, area:rect[2] * rect[3]});
+      }
+    }
+  }
+  return records.sort((a, b) => compareLayers(b.path, a.path)
+    || Number(b.part !== undefined) - Number(a.part !== undefined) || a.area - b.area || b.id - a.id);
+}
+
+function drawOutlines() {
+  const canvas = $("node-outlines");
+  if (!canvas) return;
+  canvas.hidden = mode !== "structure" || !$("all-elements").checked;
+  if (canvas.hidden) return;
+  const image = shot.querySelector("img");
+  const {width, height} = image.getBoundingClientRect();
+  if (width <= 0 || height <= 0) return;
+  const ratio = Math.min(devicePixelRatio, 8192 / width, 8192 / height, Math.sqrt(8_000_000 / (width * height)));
+  canvas.width = Math.max(1, Math.round(width * ratio));
+  canvas.height = Math.max(1, Math.round(height * ratio));
+  const ctx = canvas.getContext("2d");
+  const area = bounds();
+  const scaleX = canvas.width / area.w, scaleY = canvas.height / area.h;
+  for (const textLayer of [false, true]) {
+    ctx.strokeStyle = textLayer ? "#3A617E70" : "#0F1F2E44";
+    const drawn = new Set();
+    ctx.beginPath();
+    for (const {rects, part} of paintedNodes) {
+      if ((part !== undefined) !== textLayer) continue;
+      for (const rect of rects) {
+        const key = rect.join(",");
+        if (drawn.has(key)) continue;
+        drawn.add(key);
+        const [x, y, w, h] = rect;
+        ctx.rect((x - area.x) * scaleX, (y - area.y) * scaleY, w * scaleX, h * scaleY);
+      }
+    }
+    ctx.stroke();
+  }
+}
+
+function render(i) {
+  current = i;
+  selectedElement = null;
+  selection = null;
+  hoverEvent = null;
+  const currentState = state(), nodes = currentState.elements || [];
+  document.querySelectorAll("#tabs button").forEach((tab, index) => tab.setAttribute("aria-current", index === i));
+  const image = document.createElement("img");
+  if (/^state_[0-9]+\.png$/.test(currentState.screenshot)) image.src = currentState.screenshot;
+  image.alt = currentState.title;
+  image.draggable = false;
+  image.onload = drawOutlines;
+  const canvas = document.createElement("canvas");
+  canvas.id = "node-outlines";
+  canvas.setAttribute("aria-hidden", "true");
+  const outline = document.createElement("div"), hover = document.createElement("div");
+  outline.id = "element-outline";
+  hover.id = "hover-outline";
+  hover.append(document.createElement("span"));
+  outline.hidden = hover.hidden = true;
+  shot.replaceChildren(image, canvas, outline, hover);
+  renderRegions();
+
+  $("overview").innerHTML = "<h3>" + esc(currentState.title) + '</h3><p class="muted dom-path">'
+    + esc(currentState.label) + " · " + esc(currentState.url) + "</p><p>" + currentState.blocks.length + " 个区块</p>"
+    + (DATA.unparsed_pages?.length ? "<details><summary>" + DATA.unparsed_pages.length + " 个录制页面未能生成解析</summary><ul>"
+      + DATA.unparsed_pages.map(url => '<li class="dom-path">' + esc(url) + "</li>").join("") + "</ul></details>" : "")
+    + (currentState.trigger_requests?.length ? "<details><summary>进入此状态时的请求（最多 40 条）</summary><table>"
+      + currentState.trigger_requests.map(r => "<tr><td>" + esc(r.method) + "</td><td>" + esc(r.url) + "</td><td>"
+        + esc(r.result) + "</td></tr>").join("") + "</table></details>" : "");
+  children = nodes.map(() => []);
+  for (const [id, node] of nodes.entries()) if (node.parent !== null) children[node.parent].push(id);
+  const aligned = currentState.screenshot_aligned !== false;
+  paintedNodes = aligned ? buildPointIndex(nodes) : [];
+  $("preview-hint").textContent = aligned ? "点截图查看文字或元素，点标签查看区块" : "画面持续移动，请在右侧 DOM 树查看元素";
+  $("element-search").value = "";
+  $("element-detail").replaceChildren();
+  $("tree-details").open = true;
+  const domFile = /^state_[0-9]+-dom\.html\.txt$/.test(currentState.dom_file) ? currentState.dom_file : "";
+  $("dom-file").hidden = !domFile;
+  if (domFile) $("dom-file").href = domFile;
+  $("structure-mode").disabled = !nodes.length;
+  renderTree();
+  setMode(nodes.length ? mode : "regions");
+  $("right").scrollTop = 0;
+  $("left").scrollTop = 0;
+}
+
+function setMode(next) {
+  mode = next;
+  $("regions").hidden = mode !== "regions";
+  $("structure").hidden = mode !== "structure";
+  $("coverage").hidden = mode !== "coverage";
+  $("coverage-mode").setAttribute("aria-pressed", mode === "coverage");
+  if (mode === "coverage") renderCoverage();
+  $("region-mode").setAttribute("aria-pressed", mode === "regions");
+  $("structure-mode").setAttribute("aria-pressed", mode === "structure");
+  $("all-elements").disabled = mode !== "structure" || state().screenshot_aligned === false;
+  if (mode !== "regions") {
+    for (const marker of markers.values()) marker.classList.remove("on");
+  }
+  const owner = state().elements?.[selectedElement];
+  const focus = selectedPart(owner, selection) || owner;
+  markNode($("element-outline"), mode === "structure" ? focus : null);
+  drawOutlines();
+}
+
+function showBlock(block) {
+  setMode("regions");
+  for (const [id, marker] of markers) marker.classList.toggle("on", block.id === id);
+  $("hover-outline").hidden = true;
+  let output = '<h2><span class="badge">' + esc(blockName(block)) + "</span>" + esc(block.selector) + "</h2>";
+  output += '<div class="ex">' + block.explain.map(text => "<p>" + md(text) + "</p>").join("") + "</div>";
+  if (block.asset) output += "<h3>图片来源</h3><pre>" + esc(block.asset) + "</pre>";
+  if (block.appearance) output += "<h3>计算样式</h3><pre>" + esc(styleText(block.appearance)) + "</pre>";
+  if (block.apis.length) {
+    output += "<h3>接口关联依据</h3>";
+    const labels = {request_and_content:"回放请求与内容吻合", content:"响应内容吻合", timing:"时间相关，待核实"};
+    for (const api of block.apis) {
+      output += '<div class="api"><b>' + esc(api.method) + "</b> <code>" + esc(api.host + api.path) + "</code> · "
+        + esc(api.status) + " · " + esc(api.content_type);
+      if (api.evidence) {
+        output += "<p><b>" + esc(labels[api.basis]) + "</b></p>";
+        for (const note of api.evidence) output += '<p class="basis">' + esc(note) + "</p>";
+      } else if (api.hits) output += " · " + esc(api.hits) + " 处内容吻合";
+      if (Object.keys(api.query || {}).length) output += '<div class="muted">查询参数</div><pre>' + esc(JSON.stringify(api.query)) + "</pre>";
+      if (api.request_body) output += '<div class="muted">请求体</div><pre>' + esc(JSON.stringify(api.request_body, null, 1)) + "</pre>";
+      output += '<div class="muted">响应结构</div><pre>' + esc(JSON.stringify(api.response, null, 1)) + "</pre>";
+      for (const caller of api.callers || []) output += '<div class="muted">脚本中出现了接口路径 · ' + esc(caller.file) + "</div><pre>" + esc(caller.snippet) + "</pre>";
+      output += "</div>";
+    }
+  }
+  if (block.css.rules.length) {
+    output += "<h3>按类名匹配的 CSS（" + esc(block.css.total) + " 条）</h3><pre>" + block.css.rules.map(rule =>
+      esc("/* " + rule.file.split("/").pop() + " */\n" + rule.selector + " { " + rule.body + " }")).join("\n\n") + "</pre>";
+  }
+  if (block.js.length) output += "<h3>脚本中的 ID 和类名</h3>" + block.js.map(ref =>
+    '<div class="muted">' + esc(ref.file) + " · <code>" + esc(ref.needle) + "</code></div><pre>" + esc(ref.snippet) + "</pre>").join("");
+  $("block-detail").innerHTML = output + "<h3>HTML 片段</h3><pre>" + esc(block.html) + "</pre>";
+  if (block.element !== undefined) {
+    const actions = document.createElement("div");
+    actions.className = "element-actions";
+    actions.append(button("查看对应元素", () => selectElement(block.element)));
+    $("block-detail").prepend(actions);
+  }
+}
+
+function makeTreeItem(id, flat = false) {
+  const node = state().elements[id];
+  const li = document.createElement("li"), row = document.createElement("div");
+  const entry = button(nodeName(node) + (node.label ? " " + node.label : ""), () => selectElement(id));
+  entry.setAttribute("aria-current", id === selectedElement);
+  nodeButtons.set(id, entry);
+  row.className = "tree-row";
+  li.append(row);
+
+  if (!flat && children[id].length) {
+    const branch = document.createElement("ul");
+    const expand = button("▸", () => {
+      branch.hidden = !branch.hidden;
+      if (!branch.hidden && !branch.childElementCount) {
+        for (const child of children[id]) branch.append(makeTreeItem(child));
+      }
+      expand.textContent = branch.hidden ? "▸" : "▾";
+      expand.setAttribute("aria-expanded", !branch.hidden);
+    });
+    expand.className = "tree-toggle";
+    expand.setAttribute("aria-label", "展开或收起子元素");
+    expand.setAttribute("aria-expanded", "false");
+    branch.hidden = true;
+    row.append(expand);
+    li.append(branch);
+    if (node.tag === "html" || node.tag === "body") expand.click();
+  }
+  row.append(entry);
+  return li;
+}
+
+function renderTree() {
+  const nodes = state().elements || [], query = $("element-search").value.trim().toLowerCase();
+  const fragment = document.createDocumentFragment();
+  let matched = 0;
+  nodeButtons.clear();
+  for (const [id, node] of nodes.entries()) {
+    if (query) {
+      if (![node.tag, node.id, node.label, node.text, node.html, node.asset].some(value =>
+        String(value || "").toLowerCase().includes(query))) continue;
+    } else if (node.parent !== null) continue;
+    fragment.append(makeTreeItem(id, Boolean(query)));
+    matched++;
+  }
+  $("element-tree").replaceChildren(fragment);
+  const textCount = paintedNodes.filter(item => item.kind === "text").length;
+  const decorations = paintedNodes.filter(item => item.kind === "decoration").length;
+  $("element-count").textContent = query ? matched + " 个匹配元素"
+    : (paintedNodes.length - textCount - decorations) + " 个截图元素 · " + textCount + " 处文字"
+      + (decorations ? " · " + decorations + " 处生成内容" : "") + " · " + nodes.length + " 个 DOM 元素";
+}
+
+function selectElement(id, overlapping = [], picked = null) {
+  const nodes = state().elements, node = nodes[id];
+  if (!node) return;
+  nodeButtons.get(selectedElement)?.setAttribute("aria-current", "false");
+  nodeButtons.get(id)?.setAttribute("aria-current", "true");
+  const wasNew = selectedElement === null;
+  selectedElement = id;
+  selection = picked;
+  if (wasNew) $("tree-details").open = false;
+  setMode("structure");
+
+  const path = [];
+  for (let index = id; index !== null; index = nodes[index].parent) path.unshift(index);
+  const detailPart = selectedPart(node, picked);
+  const text = picked?.kind === "text" ? detailPart : null;
+  const decoration = picked?.kind === "decoration" ? detailPart : null;
+  const rect = detailPart?.rect || node.rect;
+  const measures = {range:"浏览器文字行框", control:"按控件范围标注", estimated:"由计算样式估算", fragment:"行内片段"};
+  const measure = measures[detailPart?.measurement] || (decoration ? "由计算样式估算" : "元素布局框");
+  const kind = decoration?.kind || (text ? (node.kind === "图标" ? "图标" : "文字") : node.kind);
+  let markup = "<h2>" + (kind ? '<span class="badge">' + esc(kind) + "</span>" : "")
+    + esc(nodeName(node) + (decoration?.part || "")) + "</h2>"
+    + (rect ? '<p class="muted">' + measure + " · " + esc(rect[2]) + " × " + esc(rect[3]) + " px · x " + esc(rect[0]) + " · y " + esc(rect[1]) + "</p>" : "");
+  if (node.frame_unavailable) markup += '<p class="muted">浏览器只提供了这个嵌入页的外框。</p>';
+  if (node.checked !== undefined) markup += "<p>" + (node.checked ? "已选中" : "未选中") + "</p>";
+  if (text) markup += '<pre id="selected-text">' + esc(text.text) + "</pre>";
+  else if (node.text) markup += "<h3>文字</h3><pre>" + esc(node.text) + "</pre>";
+  if (node.asset && !decoration) markup += "<h3>资源</h3><pre>" + esc(node.asset) + "</pre>";
+  const appearance = decoration?.style || node.style;
+  if (appearance) markup += "<h3>计算样式</h3><pre>" + esc(styleText(appearance)) + "</pre>";
+  const detail = $("element-detail");
+  detail.innerHTML = markup + "<h3>HTML 片段</h3><pre>" + esc(node.html) + "</pre>";
+
+  const groups = document.createDocumentFragment();
+  const partGroups = [
+    {kind:"text", label:"文字片段", items:node.text_fragments, name:fragment => fragment.text},
+    {kind:"decoration", label:"生成内容", items:node.decorations, name:item => item.kind + " " + item.part},
+  ];
+  for (const group of partGroups) {
+    if (!group.items?.length) continue;
+    const disclosure = document.createElement("details"), summary = document.createElement("summary");
+    summary.textContent = group.label + " · " + group.items.length;
+    const actions = document.createElement("div");
+    actions.className = "element-actions";
+    for (const [part, item] of group.items.entries()) {
+      actions.append(button(group.name(item), () => selectElement(id, overlapping, {kind:group.kind, part})));
+    }
+    if (picked?.kind === group.kind) actions.append(button("查看所属元素", () => selectElement(id, overlapping)));
+    disclosure.append(summary, actions);
+    groups.append(disclosure);
+  }
+  const displayLayers = (title, ids) => {
+    const disclosure = document.createElement("details"), summary = document.createElement("summary");
+    summary.textContent = title;
+    const actions = document.createElement("div");
+    actions.className = "element-actions";
+    for (const index of ids) {
+      const item = nodes[index];
+      const label = (item.boundary === "shadow" ? "Shadow DOM · " : item.boundary === "frame" ? "iframe · " : "")
+        + nodeName(item) + " :" + item.nth;
+      actions.append(button(label, () => selectElement(index, overlapping)));
+    }
+    disclosure.append(summary, actions);
+    groups.append(disclosure);
+  };
+  displayLayers("DOM 路径", path);
+  if (overlapping.length > 1) displayLayers("同一位置 · " + overlapping.length + " 层", overlapping);
+  const related = state().blocks.filter(block => path.includes(block.element));
+  if (related.length) {
+    const actions = document.createElement("div");
+    actions.className = "element-actions";
+    for (const block of related) actions.append(button(blockName(block), () => showBlock(block)));
+    groups.append(actions);
+  }
+  detail.insertBefore(groups, detail.children[(rect ? 2 : 1) + Number(Boolean(text))] || null);
+}
+
+function pointInScreenshot(event) {
+  const rect = shot.querySelector("img").getBoundingClientRect(), area = bounds();
+  return [area.x + (event.clientX - rect.left) / rect.width * area.w,
+    area.y + (event.clientY - rect.top) / rect.height * area.h];
+}
+
+function hitsAt(event, topOnly = false) {
+  const [x, y] = pointInScreenshot(event);
+  const hits = [];
+  for (const record of paintedNodes) {
+    const rect = record.rects.find(([left, top, width, height]) => x >= left && x < left + width && y >= top && y < top + height);
+    if (!rect) continue;
+    hits.push(record.rects.length > 1 ? {...record, kind:"fragment", rect} : record);
+    if (topOnly) break;
+  }
+  return hits;
+}
+
+shot.addEventListener("click", event => {
+  if (event.target.closest("button")) return;
+  const hits = hitsAt(event);
+  if (hits.length) {
+    const hit = hits[0];
+    selectElement(hit.id, [...new Set(hits.map(record => record.id))], hit.kind ? hit : null);
+    $("right").scrollTop = 0;
+  }
+});
+shot.addEventListener("pointermove", event => {
+  hoverEvent = event;
+  if (hoverFrame) return;
+  hoverFrame = requestAnimationFrame(() => {
+    hoverFrame = 0;
+    const outline = $("hover-outline");
+    const [hit] = hoverEvent && !hoverEvent.target.closest("button") ? hitsAt(hoverEvent, true) : [];
+    const node = state().elements?.[hit?.id];
+    const part = selectedPart(node, hit);
+    markNode(outline, part || node);
+    if (node) outline.firstChild.textContent = part?.text?.slice(0, 38)
+      || (hit.kind === "decoration" ? part.kind + " " + part.part : [node.kind, nodeName(node)].filter(Boolean).join(" "));
+  });
+});
+shot.addEventListener("pointerleave", () => {
+  hoverEvent = null;
+  $("hover-outline").hidden = true;
+});
+$("all-elements").addEventListener("change", drawOutlines);
+$("preview-zoom").addEventListener("change", event => {
+  shot.style.width = event.target.value + "%";
+});
+$("region-mode").onclick = () => setMode("regions");
+$("structure-mode").onclick = () => setMode("structure");
+function showCoverage() {
+  setMode("coverage");
+  $("right").scrollTop = 0;
+}
+$("coverage-mode").onclick = showCoverage;
+$("element-search").addEventListener("input", () => {
+  $("tree-details").open = true;
+  renderTree();
+});
+
+const themeButtons = document.querySelectorAll("[data-theme-choice]");
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  for (const control of themeButtons) control.setAttribute("aria-pressed", control.dataset.themeChoice === theme);
+}
+for (const control of themeButtons) control.onclick = () => {
+  const theme = control.dataset.themeChoice;
+  applyTheme(theme);
+  try { localStorage.setItem("weblab-theme", theme); } catch (_) {}
+};
+applyTheme(document.documentElement.dataset.theme);
+$("meta").textContent = (DATA.site || "") + " · 接口 " + DATA.apis.length + " 个"
+  + (DATA.recorded_pages ? " · 文档版本 " + (DATA.recorded_pages - DATA.unparsed_pages.length) + "/" + DATA.recorded_pages : "");
+if (DATA.coverage) {
+  const c = DATA.coverage;
+  $("coverage-mode").hidden = false;
+  const summary = ["截图对齐 " + c.aligned + "/" + DATA.states.length];
+  if (c.failed) summary.push(c.failed + " 步失败");
+  if (c.skipped) summary.push(c.skipped + " 步跳过");
+  if (c.requests.miss) summary.push(c.requests.miss + " 次请求未命中");
+  $("meta").append(" · ", button(summary.join(" · "), showCoverage));
+}
+function openState(i) {
+  render(i);
+  history.replaceState(null, "", "#state-" + state().n);
+}
+for (const [i, item] of DATA.states.entries()) {
+  const tab = button(item.n + ". " + item.title.slice(0, 24), () => openState(i));
+  tab.title = item.title;
+  $("tabs").append(tab);
+}
+const initial = DATA.states.findIndex(item => location.hash === "#state-" + item.n);
+render(Math.max(0, initial));
+new ResizeObserver(drawOutlines).observe(shot);
+</script>
+</body>
+</html>

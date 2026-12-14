@@ -1,0 +1,72 @@
+:root {
+  color-scheme: dark;
+  --fjord-snow: #EDF3F7;
+  --fjord-mist: #A3BED0;
+  --fjord-blue: #3A617E;
+  --fjord-deep: #0F1F2E;
+  --bar: color-mix(in srgb, var(--fjord-deep) 89%, var(--fjord-blue));
+  --sidebar: color-mix(in srgb, var(--fjord-deep) 94%, var(--fjord-blue));
+  --surface: var(--fjord-deep);
+  --terminal: color-mix(in srgb, var(--fjord-deep) 98%, var(--fjord-blue));
+  --field: color-mix(in srgb, var(--fjord-deep) 78%, var(--fjord-blue));
+  --hover: color-mix(in srgb, var(--fjord-deep) 64%, var(--fjord-blue));
+  --line: color-mix(in srgb, var(--fjord-deep) 64%, var(--fjord-blue));
+  --outline: color-mix(in srgb, var(--fjord-blue) 78%, var(--fjord-mist));
+  --ink: var(--fjord-snow);
+  --muted: var(--fjord-mist);
+  --accent: var(--fjord-mist);
+  --selection: color-mix(in srgb, var(--fjord-blue) 49%, var(--fjord-deep));
+  --action: var(--fjord-mist);
+  --action-hover: var(--fjord-snow);
+  --action-ink: var(--fjord-deep);
+  --success: var(--fjord-mist);
+  --danger: var(--fjord-snow);
+  --alert: var(--hover);
+  --mono: "Cascadia Mono", Consolas, "Microsoft YaHei", monospace;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bar: color-mix(in srgb, var(--fjord-snow) 77%, var(--fjord-mist));
+  --sidebar: color-mix(in srgb, var(--fjord-snow) 87%, var(--fjord-mist));
+  --surface: var(--fjord-snow);
+  --terminal: color-mix(in srgb, var(--fjord-snow) 82%, var(--fjord-mist));
+  --field: color-mix(in srgb, var(--fjord-snow) 58%, white);
+  --hover: color-mix(in srgb, var(--fjord-snow) 62%, var(--fjord-mist));
+  --line: color-mix(in srgb, var(--fjord-mist) 78%, var(--fjord-snow));
+  --outline: color-mix(in srgb, var(--fjord-mist) 63%, var(--fjord-blue));
+  --ink: var(--fjord-deep);
+  --muted: var(--fjord-blue);
+  --accent: var(--fjord-blue);
+  --selection: color-mix(in srgb, var(--fjord-mist) 47%, var(--fjord-snow));
+  --action: var(--fjord-blue);
+  --action-hover: var(--fjord-deep);
+  --action-ink: var(--fjord-snow);
+  --success: var(--fjord-blue);
+  --danger: var(--fjord-deep);
+  --alert: var(--hover);
+}
+
+.theme-moon {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: currentColor;
+  mask-image: radial-gradient(circle 6px at 10px 4px, transparent 98%, #000);
+}
+
+.theme-sun {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  background:
+    linear-gradient(currentColor, currentColor) center top / 1.5px 3px,
+    linear-gradient(currentColor, currentColor) center bottom / 1.5px 3px,
+    linear-gradient(currentColor, currentColor) left center / 3px 1.5px,
+    linear-gradient(currentColor, currentColor) right center / 3px 1.5px;
+  background-repeat: no-repeat;
+}
+
+.theme-sun::before, .theme-sun::after { position: absolute; content: ""; }
+.theme-sun::before { inset: 4px; border: 1.5px solid currentColor; border-radius: 50%; }
+.theme-sun::after { inset: 0; background: inherit; transform: rotate(45deg); }
